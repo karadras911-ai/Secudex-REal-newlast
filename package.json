@@ -1,0 +1,27 @@
+{
+  "name": "secudex",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "build": "node --check server.js && node --check timeline.js && find src -name '*.js' -exec node --check {} +",
+    "start": "node server.js",
+    "test": "node --test timeline.test.mjs",
+    "lint": "node --check server.js && node --check timeline.js && find src -name '*.js' -exec node --check {} +"
+  },
+  "dependencies": {
+    "camera-controls": "2.9.0",
+    "express": "^4.21.2",
+    "gsap": "3.12.5",
+    "postprocessing": "6.35.6",
+    "simplex-noise": "4.0.3",
+    "three": "0.160.0",
+    "three-mesh-bvh": "0.8.3",
+    "three.quarks": "0.12.0",
+    "troika-three-text": "0.54.0"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}
