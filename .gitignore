@@ -1,0 +1,18 @@
+# Зависимости
+node_modules/
+
+# Архивы-копии проекта не коммитим
+*.zip
+
+# Служебные артефакты AI Studio и локальные конфиги агента
+.aistudio/
+.kilocode/config.json
+.kilo/
+
+# Отладочный лог из браузера (?debug=perf → POST /__debug_log)
+debug.log
+debug.log.*
+
+# Локальные логи и мусор ОС/редактора
+*.log
+.DS_Store

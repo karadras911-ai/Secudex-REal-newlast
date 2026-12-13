@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SECUDEX — Квантовый Катализатор 3D</title>
+<meta name="description" content="SECUDEX — Интерактивный 3D процесс анализа договора четырьмя ИИ-техносферами">
+<meta property="og:title" content="SECUDEX — Квантовый Катализатор 3D">
+<meta property="og:description" content="SECUDEX — Интерактивный 3D процесс анализа договора четырьмя ИИ-техносферами">
+<link rel="stylesheet" href="./src/ui/hud.css">
+<!--
+  База оптимизированных библиотек (подключены, но тяжёлые эффекты НЕ включены).
+  Все ES-модули идут через esm.sh с ?external=three: они импортируют голый "three" из этой importmap,
+  поэтому в странице живёт ровно одна копия ядра Three.js (без конфликтов версий и двойного WebGL-состояния).
+  Версии подобраны под three@0.160.0 (peerDependencies каждого пакета).
+-->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://esm.sh/three@0.160.0",
+    "three/addons/": "https://esm.sh/*three@0.160.0/examples/jsm/",
+    "postprocessing": "https://esm.sh/postprocessing@6.35.6?external=three",
+    "three.quarks": "https://esm.sh/three.quarks@0.12.0?external=three",
+    "camera-controls": "https://esm.sh/camera-controls@2.9.0?external=three",
+    "three-mesh-bvh": "https://esm.sh/three-mesh-bvh@0.8.3?external=three",
+    "simplex-noise": "https://esm.sh/simplex-noise@4.0.3",
+    "troika-three-text": "https://esm.sh/troika-three-text@0.54.0?external=three"
+  }
+}
+</script>
+<!-- GSAP: глобальный window.gsap для плавных твинов камеры и реакций кнопок -->
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<!-- Tailwind CSS (Play CDN). preflight отключён, чтобы сброс стилей не ломал текущий HUD из hud.css -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  window.tailwind = window.tailwind || {};
+  tailwind.config = { corePlugins: { preflight: false } };
+</script>
+</head>
+<body class="intro-cinematic-active" data-stage="logo_prelude" data-threats="0" data-audio-track="intro">
+
+<div id="api-key-widget">
+  <button
+    id="api-key-btn"
+    type="button"
+    aria-expanded="false"
+    aria-controls="api-key-popover"
+    title="Вставить API-ключ Google AI Studio"
+  >
+    <svg class="api-key-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+      <circle cx="7.5" cy="14.5" r="4.2" stroke="currentColor" stroke-width="2" />
+      <path d="M10.7 11.3L20 2m-3 3l2.6 2.6M14.2 7.8l2.4 2.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+    <span class="api-key-dot" id="api-key-dot" aria-hidden="true"></span>
+  </button>
+
+  <div id="api-key-popover" role="dialog" aria-label="Настройка API-ключа Google AI Studio">
+    <div class="api-key-head">
+      <span class="api-key-title">GOOGLE AI STUDIO • LIVE API</span>
+      <button id="api-key-close-btn" type="button" aria-label="Закрыть окно API-ключа">✕</button>
+    </div>
+    <div class="api-key-input-row">
+      <input
+        id="api-key-input"
+        type="password"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Вставьте API-ключ (AIza...)"
+        aria-label="API-ключ Google AI Studio"
+      />
+      <button id="api-key-vis-btn" type="button" title="Показать или скрыть ключ" aria-label="Показать или скрыть ключ">👁</button>
+    </div>
+    <div class="api-key-actions">
+      <button id="api-key-paste-btn" type="button" title="Вставить из буфера обмена">Вставить</button>
+      <button id="api-key-clear-btn" type="button">Очистить</button>
+      <button id="api-key-save-btn" type="button">Сохранить</button>
+    </div>
+    <div id="api-key-status" class="api-key-status">Ключ не задан • хранится локально в браузере</div>
+  </div>
+</div>
+
+<nav id="stage-ruler-wrap" aria-label="Шкала этапов процесса">
+  <div class="ruler-bar">
+    <div class="ruler-steps-viewport">
+      <div class="ruler-track-bg" aria-hidden="true">
+        <div class="ruler-track-fill" id="ruler-track-fill"></div>
+      </div>
+      <div class="ruler-steps" id="ruler-steps"></div>
+    </div>
+    <div class="ruler-right-actions">
+      <div class="ruler-telemetry-badge" id="ruler-telemetry-badge">УГРОЗ: 0/5 • АНАЛИЗ: 0%</div>
+      <button id="reset-btn" type="button">СБРОС</button>
+    </div>
+  </div>
+  <div id="ruler-detail-popover" role="region" aria-live="polite" aria-label="Описание выбранного этапа">
+    <div class="ruler-detail-head">
+      <div class="ruler-detail-title-row">
+        <span id="ruler-detail-title">Этап</span>
+        <span id="ruler-detail-status">Сейчас</span>
+      </div>
+      <div class="ruler-detail-btns">
+        <button id="ruler-jump-btn" type="button">Перейти к этапу</button>
+        <button id="ruler-close-btn" type="button" aria-label="Закрыть описание этапа">✕</button>
+      </div>
+    </div>
+    <div id="ruler-detail-body"></div>
+  </div>
+</nav>
+
+<div id="top-right-controls">
+  <aside id="perf-diag-wrap" aria-label="Диагностика производительности 3D">
+    <button id="perf-diag-btn" type="button" aria-expanded="false">
+      <span class="perf-dot" aria-hidden="true"></span>
+      <span id="perf-fps-pill">FPS: --</span>
+    </button>
+    <div id="perf-diag-panel" role="region" aria-label="Метрики WebGL">
+      <div class="perf-row"><span>Профиль</span><strong id="perf-tier">--</strong></div>
+      <div class="perf-row"><span>FPS</span><strong id="perf-fps">--</strong></div>
+      <div class="perf-row"><span>Draw Calls</span><strong id="perf-calls">--</strong></div>
+      <div class="perf-row"><span>Triangles</span><strong id="perf-tris">--</strong></div>
+      <div class="perf-row"><span>Pixel Ratio</span><strong id="perf-dpr">--</strong></div>
+    </div>
+  </aside>
+  <button id="ruler-toggle-btn" type="button" aria-expanded="true" aria-controls="stage-ruler-wrap" title="Свернуть или раскрыть верхнюю строку этапов">
+    <svg class="ruler-toggle-chevron" viewBox="0 0 12 12" width="11" height="11" fill="none" aria-hidden="true">
+      <path d="M2.2 7.8L6 4l3.8 3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span id="ruler-toggle-label">Свернуть</span>
+  </button>
+</div>
+
+<div id="iris-overlay"></div>
+<div id="final-logo-screen">
+  <canvas id="final-logo-canvas" width="1024" height="512"></canvas>
+  <div id="final-subtitle">Глобальный анализ завершён • Система SECUDEX активна</div>
+  <button id="final-replay-btn" type="button">ПОВТОРИТЬ СЦЕНУ</button>
+</div>
+
+<div id="bottom-dock-wrap" class="collapsed">
+  <button id="dock-toggle-btn" type="button" aria-expanded="false">2D-панель / Озвучка</button>
+  <div id="bottom-dock">
+    <div class="dock-primary-row">
+      <button id="primary-action-btn" type="button">ЗАПУСТИТЬ АНАЛИЗ</button>
+      <button id="pause-btn" type="button" disabled>Пауза скана</button>
+      <button id="audio-drawer-btn" type="button" aria-expanded="false">Озвучка: Вкл</button>
+    </div>
+
+    <div class="slide-tabs" role="tablist" aria-label="Слайды анимации">
+      <button class="slide-btn active" type="button" data-slide="0">1. Обзор</button>
+      <button class="slide-btn" type="button" data-slide="1">2. Скан агентами</button>
+      <button class="slide-btn" type="button" data-slide="2">3. Передача</button>
+      <button class="slide-btn" type="button" data-slide="3">4. Вердикт и импульс</button>
+    </div>
+
+    <div id="audio-drawer">
+      <div class="audio-status-bar">
+        <span id="audio-active-label">Активная дорожка: 01. Введение и обзор пространства</span>
+        <button id="audio-mute-btn" type="button" class="audio-mute-toggle">Звук: ВКЛ</button>
+      </div>
+      <div class="audio-slots">
+        <div class="audio-slot" data-track-slot="intro">
+          <span class="audio-slot-name" id="track-name-intro">01. Введение (слот)</span>
+          <label>Файл<input type="file" accept="audio/*" data-track-upload="intro" /></label>
+        </div>
+        <div class="audio-slot" data-track-slot="scan">
+          <span class="audio-slot-name" id="track-name-scan">02. Сканирование (слот)</span>
+          <label>Файл<input type="file" accept="audio/*" data-track-upload="scan" /></label>
+        </div>
+        <div class="audio-slot" data-track-slot="transfer">
+          <span class="audio-slot-name" id="track-name-transfer">03. Передача в сферу (слот)</span>
+          <label>Файл<input type="file" accept="audio/*" data-track-upload="transfer" /></label>
+        </div>
+        <div class="audio-slot" data-track-slot="finale">
+          <span class="audio-slot-name" id="track-name-finale">04. Вердикт и финал (слот)</span>
+          <label>Файл<input type="file" accept="audio/*" data-track-upload="finale" /></label>
+        </div>
+        <div class="audio-slot" data-track-slot="assistant_greet">
+          <span class="audio-slot-name" id="track-name-assistant_greet">05. Помощник: «Обратитесь ко мне» (MP3)</span>
+          <label>Файл<input type="file" accept="audio/*" data-track-upload="assistant_greet" /></label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="financial-guarantee-dock" role="region" aria-label="Управление сценой Финансовая гарантия">
+  <button id="fg-return-guide-btn" class="fg-return-btn" type="button" title="Вернуться к Доске-путеводителю">← Путеводитель</button>
+  <button id="fg-scenario1-btn" type="button">Сценарий 1: Защита от убытков</button>
+  <button id="fg-scenario2-btn" type="button">Сценарий 2: Заседание суда</button>
+  <div class="fg-floor-switch" role="group" aria-label="Выбор этажа для осмотра">
+    <button id="fg-floor1-btn" class="fg-floor-btn active" type="button" data-fg-floor="1">1 этаж</button>
+    <button id="fg-floor2-btn" class="fg-floor-btn" type="button" data-fg-floor="2">2 этаж: Зал суда</button>
+  </div>
+</div>
+
+<div
+  id="assistant-mini-plate"
+  role="button"
+  tabindex="0"
+  data-plate-state="call"
+  title="Нажмите для вызова или отлёта голосового помощника • Перетащите мышкой в удобное место"
+  aria-label="Вызвать голосового помощника SECUDEX (можно перетащить мышкой)"
+>
+  <div class="mini-plate-float">
+    <div class="mini-plate-holo" aria-hidden="true">
+      <svg class="mini-plate-visor-svg" viewBox="0 0 88 68" width="58" height="46" fill="none">
+        <polygon points="22,8 28,2 18,16" fill="#1e293b" stroke="#a855f7" stroke-width="1.6" />
+        <polygon points="66,8 60,2 70,16" fill="#1e293b" stroke="#a855f7" stroke-width="1.6" />
+        <polygon points="41,3 47,3 48,14 40,14" fill="#e2e8f0" stroke="#38bdf8" stroke-width="1.5" />
+        <rect x="6" y="22" width="6" height="22" rx="1.5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+        <rect x="76" y="22" width="6" height="22" rx="1.5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+        <polygon points="20,12 68,12 75,26 70,50 54,58 34,58 18,50 13,26" fill="#0b152b" stroke="#38bdf8" stroke-width="2" />
+        <polygon points="24,18 64,18 69,28 65,45 52,52 36,52 23,45 19,28" fill="#050b18" stroke="rgba(125,211,252,0.55)" stroke-width="1.3" />
+        <rect class="mini-plate-eye" x="26" y="26" width="12" height="7" rx="2" />
+        <rect class="mini-plate-eye" x="50" y="26" width="12" height="7" rx="2" />
+        <rect class="mini-plate-eq b1" x="33" y="41" width="3" height="5" rx="1" />
+        <rect class="mini-plate-eq b2" x="38" y="39" width="3" height="9" rx="1" />
+        <rect class="mini-plate-eq b3" x="43" y="37" width="3" height="12" rx="1" />
+        <rect class="mini-plate-eq b4" x="48" y="39" width="3" height="9" rx="1" />
+        <rect class="mini-plate-eq b5" x="53" y="41" width="3" height="5" rx="1" />
+      </svg>
+      <div class="mini-plate-beam"></div>
+    </div>
+    <div class="mini-plate-badge">
+      <span id="mini-plate-action-label">ВЫЗВАТЬ ИИ</span>
+      <span id="mini-plate-sub-label">голос • старт</span>
+    </div>
+    <div class="mini-plate-disc" aria-hidden="true">
+      <div class="mini-plate-disc-ring"></div>
+      <div class="mini-plate-disc-core"></div>
+    </div>
+  </div>
+</div>
+
+<div id="canvas-container" data-testid="secudex-3d-canvas"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
